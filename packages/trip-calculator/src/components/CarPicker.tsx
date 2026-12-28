@@ -23,12 +23,27 @@ export function CarPicker({ t, lang, car, onPick, onClose }: Props) {
   const [model, setModel] = useState('')
   const [gen, setGen] = useState('')
   const [engine, setEngine] = useState('')
+  const init = useRef(car)
   const first = useRef<HTMLSelectElement>(null)
 
   useEffect(() => {
     let live = true
     setFailed(false)
-    loadCars().then((c) => live && setAll(c), () => live && setFailed(true))
+    loadCars().then(
+      (c) => {
+        if (!live) return
+        setAll(c)
+        // Уже вибране авто відкривається зі своєю маркою й моделлю.
+        const { name, base } = init.current
+        const same = c.filter((g) => name && (carTitle(g, 'uk') === name || carTitle(g, 'en') === name))
+        if (!same.length) return
+        setBrand(same[0][0])
+        setModel(same[0][1])
+        const at = base ? same.findIndex((g) => g[2] === base.generation && g[3] === base.from) : -1
+        if (at >= 0) setGen(String(at))
+      },
+      () => live && setFailed(true),
+    )
     return () => {
       live = false
     }
@@ -55,7 +70,7 @@ export function CarPicker({ t, lang, car, onPick, onClose }: Props) {
       aria-busy={!all}
       onSubmit={(e) => {
         e.preventDefault()
-        if (chosen && picked) onPick(applyEngine(car, carTitle(chosen, lang), picked))
+        if (chosen && picked) onPick(applyEngine(car, carTitle(chosen, lang), chosen, picked))
       }}
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
@@ -78,14 +93,18 @@ export function CarPicker({ t, lang, car, onPick, onClose }: Props) {
           <label htmlFor="base-gen">{t.years}</label>
           <select id="base-gen" disabled={!model} value={gens.length === 1 ? '0' : gen} onChange={(e) => { setGen(e.target.value); setEngine('') }}>
             <option value="">{t.choose}</option>
-            {gens.map((g, i) => <option key={i} value={i}>{generationLabel(g, t)}</option>)}
+            {gens.map((g, i) => <option key={i} value={i}>{generationLabel(g[2], g[3], g[4], t)}</option>)}
           </select>
         </div>
         <div className="field">
           <label htmlFor="base-engine">{t.engine}</label>
           <select id="base-engine" disabled={!chosen} value={engines.length === 1 ? '0' : engine} onChange={(e) => setEngine(e.target.value)}>
             <option value="">{t.choose}</option>
-            {engines.map((x, i) => <option key={i} value={i}>{engineLabel(x, t, lang)}</option>)}
+            {(['p', 'h', 'd'] as const).filter((k) => engines.some((x) => x[1] === k)).map((k) => (
+              <optgroup key={k} label={t.engineGroups[k]}>
+                {engines.map((x, i) => x[1] === k && <option key={i} value={i}>{engineLabel(x, t, lang)}</option>)}
+              </optgroup>
+            ))}
           </select>
         </div>
       </div>

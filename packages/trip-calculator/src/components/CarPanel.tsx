@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Dict } from '../i18n'
-import { realistic } from '../lib/cars'
+import { engineLabel, generationLabel, isOutdated } from '../lib/cars'
 import { num, shortDate } from '../lib/format'
 import type { PriceData } from '../lib/prices'
 import { priceRegionOf, regionPrice } from '../lib/prices'
@@ -31,6 +31,7 @@ interface Props {
 
 export function CarPanel(p: Props) {
   const { t, lang, car, prices } = p
+  const { base } = car
   const [picking, setPicking] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
   const close = () => {
@@ -74,9 +75,12 @@ export function CarPanel(p: Props) {
             close()
           }}
         />
-      ) : car.passport && car.name ? (
+      ) : (base || car.passport) && car.name ? (
         <p className="car-now">
-          {p.cars.length === 1 && <strong>{lang === 'en' ? translit(car.name) : car.name}</strong>}
+          <span>
+            {p.cars.length === 1 && <strong>{lang === 'en' ? translit(car.name) : car.name}</strong>}
+            {base && <span className="hint">{generationLabel(base.generation, base.from, base.to, t)}. {engineLabel(base.engine, t, lang)}</span>}
+          </span>
           <button type="button" ref={opener} className="text-btn" aria-label={`${t.otherCar}: ${t.fromBase}`} onClick={() => setPicking(true)}>{p.cars.length === 1 ? t.otherCar : t.fromBase}</button>
         </p>
       ) : (
@@ -84,13 +88,14 @@ export function CarPanel(p: Props) {
       )}
 
       <NumField id="consumption" big label={t.consumption} unit={t.per100} value={car.consumption} max={100} onChange={(consumption) => p.onCar({ consumption: consumption || null })} />
-      {!!car.passport && car.consumption === car.passport && (
+      {!picking && isOutdated(car) && (
         <p className="passport">
-          {car.fuel === 'gas' ? t.gasNote : t.passport}
-          {car.fuel !== 'gas' && (
-            <button type="button" className="chip" onClick={() => p.onCar({ consumption: realistic(car.consumption!) })}>{t.add15}</button>
-          )}
+          {t.outdated}
+          <button type="button" className="chip" onClick={() => setPicking(true)}>{t.updateCar}</button>
         </p>
+      )}
+      {!picking && base && car.consumption === base.engine[4] && (
+        <p className="passport">{car.fuel === 'gas' ? t.gasNote : base.engine[6] < base.engine[4] ? t.estimate(num(base.engine[6], lang, 1)) : t.estimateUsa}</p>
       )}
       {car.consumption === null && (
         <div className="presets">

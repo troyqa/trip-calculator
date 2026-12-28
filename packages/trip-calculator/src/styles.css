@@ -161,6 +161,7 @@ main { max-width: 1440px; margin: 0 auto; padding: 0 20px 32px; display: grid; g
 .presets span { width: 100%; font-size: 15px; color: var(--muted); }
 .base-btn { width: 100%; margin-bottom: 12px; }
 .car-now { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.car-now > span { display: grid; }
 .car-now strong { font-size: 18px; overflow-wrap: anywhere; }
 .picker { margin-bottom: 14px; padding: 14px; border: 1.5px solid var(--line); border-radius: 12px; }
 .picker-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
