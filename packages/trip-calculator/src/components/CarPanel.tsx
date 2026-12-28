@@ -1,9 +1,13 @@
+import { useRef, useState } from 'react'
 import type { Dict } from '../i18n'
+import { realistic } from '../lib/cars'
 import { num, shortDate } from '../lib/format'
 import type { PriceData } from '../lib/prices'
 import { priceRegionOf, regionPrice } from '../lib/prices'
 import { REGION_CODES, regionName } from '../lib/regions'
+import { translit } from '../lib/translit'
 import { FUELS, type Car, type Fuel, type Lang } from '../lib/types'
+import { CarPicker } from './CarPicker'
 import { Icon, NumField } from './ui'
 
 interface Props {
@@ -27,6 +31,12 @@ interface Props {
 
 export function CarPanel(p: Props) {
   const { t, lang, car, prices } = p
+  const [picking, setPicking] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+  const close = () => {
+    setPicking(false)
+    requestAnimationFrame(() => opener.current?.focus())
+  }
   const selected = prices && regionPrice(prices, p.region, car.fuel)
   const ageDays = prices ? Math.floor((Date.now() - new Date(prices.date).getTime()) / 864e5) : 0
   const regionLabel = p.region && !selected?.national ? regionName(priceRegionOf(p.region) ?? '', lang) : t.average
@@ -55,7 +65,33 @@ export function CarPanel(p: Props) {
         </div>
       )}
 
+      {picking ? (
+        <CarPicker
+          key={car.id}
+          t={t} lang={lang} car={car} onClose={close}
+          onPick={(patch) => {
+            p.onCar(patch)
+            close()
+          }}
+        />
+      ) : car.passport && car.name ? (
+        <p className="car-now">
+          {p.cars.length === 1 && <strong>{lang === 'en' ? translit(car.name) : car.name}</strong>}
+          <button type="button" ref={opener} className="text-btn" aria-label={`${t.otherCar}: ${t.fromBase}`} onClick={() => setPicking(true)}>{p.cars.length === 1 ? t.otherCar : t.fromBase}</button>
+        </p>
+      ) : (
+        <button type="button" ref={opener} className="btn ghost base-btn" onClick={() => setPicking(true)}>{t.fromBase}</button>
+      )}
+
       <NumField id="consumption" big label={t.consumption} unit={t.per100} value={car.consumption} max={100} onChange={(consumption) => p.onCar({ consumption: consumption || null })} />
+      {!!car.passport && car.consumption === car.passport && (
+        <p className="passport">
+          {car.fuel === 'gas' ? t.gasNote : t.passport}
+          {car.fuel !== 'gas' && (
+            <button type="button" className="chip" onClick={() => p.onCar({ consumption: realistic(car.consumption!) })}>{t.add15}</button>
+          )}
+        </p>
+      )}
       {car.consumption === null && (
         <div className="presets">
           <span>{t.typical}</span>

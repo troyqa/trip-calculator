@@ -26,6 +26,8 @@ export interface Car {
   fuel: Fuel
   tank: number | null
   level: number | null
+  /** Витрата, підставлена з бази авто. */
+  passport?: number
 }
 
 export interface Settings {

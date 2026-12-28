@@ -159,6 +159,18 @@ main { max-width: 1440px; margin: 0 auto; padding: 0 20px 32px; display: grid; g
 .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
 .presets span { width: 100%; font-size: 15px; color: var(--muted); }
+.base-btn { width: 100%; margin-bottom: 12px; }
+.car-now { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.car-now strong { font-size: 18px; overflow-wrap: anywhere; }
+.picker { margin-bottom: 14px; padding: 14px; border: 1.5px solid var(--line); border-radius: 12px; }
+.picker-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.picker-grid .field:nth-child(n+3) { grid-column: 1 / -1; }
+.picker select:disabled { color: var(--muted); }
+.picker-sum { margin: 12px 0; min-height: 24px; font-weight: 600; }
+.picker-sum .hint { font-weight: 400; }
+.picker-row { display: flex; gap: 8px; }
+.passport { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; font-size: 15px; color: var(--muted); }
+.passport .chip { color: var(--ink); }
 .car-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 12px; }
 
 /* Стела з цінами, як на заправці */
