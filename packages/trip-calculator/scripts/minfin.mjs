@@ -65,9 +65,12 @@ function headerColumns(cells) {
   return Object.keys(cols).length >= 4 ? cols : null
 }
 
+// Довгі назви на сторінці розбито м'якими переносами чи дефісами, тож порівнюємо лише літери.
+const lettersOnly = (s) => s.replace(/&shy;/gi, '').replace(/[^а-яіїєґ]/gi, '').toLowerCase()
+const REGION_BY_LETTERS = Object.fromEntries(Object.entries(REGION_BY_NAME).map(([n, code]) => [lettersOnly(n), code]))
+
 function regionOf(text) {
-  const name = text.replace(/обл(\.|асть)?/i, '').trim()
-  return REGION_BY_NAME[name] ?? null
+  return REGION_BY_LETTERS[lettersOnly(text.replace(/обл(\.|асть)?\s*$/i, ''))] ?? null
 }
 
 function pricesFrom(cells, cols) {
