@@ -157,6 +157,7 @@ test('авто з бази підставляє витрату, бак і пал
   // 100 км × 5,8 л / 100 × 80 ₴ дизеля = 464 ₴
   await expect.poll(() => total(page)).toBe(464)
   await expect(page.getByText('Volkswagen Passat')).toBeVisible()
+  await expect(page.locator('#tank .fold-sum')).toHaveText('70 л')
   await page.getByText('Бак і дозаправка').click()
   await expect(page.getByLabel('Об’єм бака')).toHaveValue('70')
 
