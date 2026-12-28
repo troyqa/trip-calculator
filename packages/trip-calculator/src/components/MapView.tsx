@@ -21,7 +21,7 @@ interface Props {
   onAdd: (role: 'from' | 'via' | 'to', at: LatLng) => void
 }
 
-const UKRAINE = L.latLngBounds([44.3, 22.1], [52.4, 40.2])
+const UKRAINE = L.latLngBounds([45.6, 22.5], [51.8, 39.6])
 
 export function MapView(p: Props) {
   const box = useRef<HTMLDivElement>(null)
@@ -31,7 +31,7 @@ export function MapView(p: Props) {
   latest.current = p
 
   useEffect(() => {
-    const m = L.map(box.current!, { zoomControl: false, preferCanvas: true }).fitBounds(UKRAINE)
+    const m = L.map(box.current!, { zoomControl: false, preferCanvas: true, zoomSnap: 0.5, zoomDelta: 1 }).fitBounds(UKRAINE)
     map.current = m
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,

@@ -20,7 +20,7 @@ function encode(points: [number, number][]): string {
 }
 
 /** Кожен відрізок: рівно 100 км і 60 хв, щоб суми легко перевірялися вручну. */
-export async function mockNetwork(page: Page, options: { routing?: 'ok' | 'no-route' | 'down' } = {}) {
+export async function mockNetwork(page: Page, options: { routing?: 'ok' | 'no-route' | 'down'; variants?: boolean } = {}) {
   const requests: string[] = []
   await page.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ status: 204 }))
   await page.route('https://photon.komoot.io/**', (r) => r.fulfill({ json: { features: [] } }))
@@ -30,10 +30,13 @@ export async function mockNetwork(page: Page, options: { routing?: 'ok' | 'no-ro
     if (options.routing === 'no-route') return r.fulfill({ status: 400, json: { code: 'NoRoute' } })
     const coords = decodeURIComponent(new URL(r.request().url()).pathname.split('/').pop()!).split(';').map((c) => c.split(',').map(Number))
     const legs = coords.slice(1).map(() => ({ distance: 100_000, duration: 3600 }))
+    const geometry = encode(coords.map(([lng, lat]) => [lat, lng]))
+    const routes = [{ legs, geometry }]
+    if (options.variants && r.request().url().includes('alternatives')) routes.push({ legs: [{ distance: 90_000, duration: 4000 }], geometry })
     return r.fulfill({
       json: {
         code: 'Ok',
-        routes: [{ distance: legs.length * 1e5, duration: legs.length * 3600, legs, geometry: encode(coords.map(([lng, lat]) => [lat, lng])) }],
+        routes,
         waypoints: coords.map(() => ({ distance: 5 })),
       },
     })

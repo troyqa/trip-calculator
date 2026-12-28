@@ -3,7 +3,7 @@ import { parseDate, parseNetworks, parsePrice, parseRegions } from '../../script
 import { duration, parseNum } from '../../src/lib/format'
 import { decodePolyline, nearLine, splitLine } from '../../src/lib/geo'
 import { brandName, networkPrice, regionPrice } from '../../src/lib/prices'
-import { tripPoints } from '../../src/lib/routing'
+import { pairVariants, tripPoints } from '../../src/lib/routing'
 import { decodeShare, encodeShare, type Shared } from '../../src/lib/share'
 import { adviseStations, stationsAlong } from '../../src/lib/stations'
 import { translit } from '../../src/lib/translit'
@@ -16,6 +16,7 @@ describe('посилання на розрахунок', () => {
     ],
     car: { consumption: 7.5, fuel: 'dp', tank: 55, level: 20 },
     price: 87.12,
+    variant: 1,
     settings: { roundTrip: true, directReturn: false, people: 3, driverPays: false, wearOn: true, wearRate: 2.5, parking: 100, tolls: null, food: 400 },
   }
   it('відновлює все без втрат', () => expect(decodeShare(`#${encodeShare(shared)}`)).toEqual(shared))
@@ -47,6 +48,16 @@ describe('геометрія', () => {
     expect(tripPoints([a, s, b], true, false)).toEqual([a, s, b, s, a])
     expect(tripPoints([a, s, b], true, true)).toEqual([a, s, b, a])
     expect(tripPoints([a, b], false, false)).toEqual([a, b])
+  })
+})
+
+describe('варіанти маршруту', () => {
+  const v = (distanceKm: number) => ({ legs: [{ distanceKm, durationMin: distanceKm }], path: [[1, 1], [2, 2]] as [number, number][], snapMeters: 0, service: '' })
+  it('дорога назад добирається схожа за довжиною', () => {
+    const pairs = pairVariants([v(325), v(298)], [v(300), v(330)])
+    expect(pairs.map((r) => r.legs.map((l) => l.distanceKm))).toEqual([[325, 330], [298, 300]])
+    expect(pairs[0].outboundLegs).toBe(1)
+    expect(pairs[0].path).toHaveLength(3)
   })
 })
 

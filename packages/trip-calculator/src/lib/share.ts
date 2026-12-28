@@ -6,6 +6,8 @@ export interface Shared {
   places: Place[]
   car: Pick<Car, 'consumption' | 'fuel' | 'tank' | 'level'>
   price: number | null
+  /** Номер варіанта маршруту. */
+  variant: number
   settings: Pick<Settings, 'roundTrip' | 'directReturn' | 'people' | 'driverPays' | 'wearOn' | 'wearRate' | 'parking' | 'tolls' | 'food'>
 }
 
@@ -26,6 +28,7 @@ export function encodeShare(s: Shared): string {
   set('t', s.car.tank)
   set('l', s.car.level)
   set('uah', s.price)
+  set('v', s.variant || null)
   set('n', s.settings.people)
   if (s.settings.roundTrip) q.set('rt', s.settings.directReturn ? '2' : '1')
   if (!s.settings.driverPays) q.set('d', '0')
@@ -57,6 +60,7 @@ export function decodeShare(hash: string): Shared | null {
       level: n(q.get('l'), 0, 1000),
     },
     price: n(q.get('uah'), 0.01, 1000),
+    variant: Math.round(n(q.get('v'), 0, 3) ?? 0),
     settings: {
       roundTrip: q.has('rt'),
       directReturn: q.get('rt') === '2',

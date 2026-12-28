@@ -13,7 +13,7 @@ import { clock, duration, km, money } from './lib/format'
 import { exportLinks, parseGoogleMaps, type ImportedPoint } from './lib/gmaps'
 import { describePoint, findByName, nearestPlace } from './lib/places'
 import { regionPrice, type PriceData } from './lib/prices'
-import { fetchRoute, RouteError, tripPoints } from './lib/routing'
+import { fetchRoutes, RouteError, tripPoints } from './lib/routing'
 import { decodeShare, encodeShare } from './lib/share'
 import { adviseStations, loadStations, stationsAlong, type Station } from './lib/stations'
 import { load, save } from './lib/storage'
@@ -36,7 +36,8 @@ const EXAMPLE: Place[] = [
 
 interface SavedRoute {
   key: string
-  route: Route
+  routes: Route[]
+  variant: number
 }
 
 function initial() {
@@ -46,11 +47,12 @@ function initial() {
   const settings = { ...DEFAULTS, ...load<Partial<Settings>>('settings', {}), departure: '' }
   if (!shared) {
     const stops = load<Stop[]>('stops', [])
-    return { shared: false, stops: stops.length >= 2 ? stops : emptyStops(), cars: list, carId: load('carId', list[0].id), settings }
+    return { shared: false, variant: 0, stops: stops.length >= 2 ? stops : emptyStops(), cars: list, carId: load('carId', list[0].id), settings }
   }
   const car: Car = { ...emptyCar(), ...shared.car }
   return {
     shared: true,
+    variant: shared.variant,
     stops: toStops(shared.places),
     cars: [car],
     carId: car.id,
@@ -86,7 +88,9 @@ export function App() {
 
   const [prices, setPrices] = useState<PriceData | null>(null)
   const [pricesFailed, setPricesFailed] = useState(false)
-  const [route, setRoute] = useState<Route | null>(null)
+  const [routes, setRoutes] = useState<Route[]>([])
+  const [variant, setVariant] = useState(start.variant)
+  const route = routes[variant] ?? routes[0] ?? null
   const [routeState, setRouteState] = useState<'idle' | 'loading' | 'saved' | 'no-route' | 'network'>('idle')
   const [attempt, setAttempt] = useState(0)
   const [stationFile, setStationFile] = useState<Awaited<ReturnType<typeof loadStations>> | null>(null)
@@ -155,30 +159,33 @@ export function App() {
   const routeKey = complete ? `${places.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(';')}|${settings.roundTrip}|${settings.roundTrip && settings.directReturn}` : ''
   const placesRef = useRef(places)
   placesRef.current = places
+  const lastKey = useRef(routeKey)
   useEffect(() => {
+    if (lastKey.current !== routeKey) setVariant(0)
+    lastKey.current = routeKey
     if (!routeKey) {
-      setRoute(null)
+      setRoutes([])
       setRouteState('idle')
       return
     }
     const abort = new AbortController()
     setRouteState('loading')
     const timer = setTimeout(() => {
-      fetchRoute(placesRef.current, settings.roundTrip, settings.directReturn, abort.signal)
+      fetchRoutes(placesRef.current, settings.roundTrip, settings.directReturn, abort.signal)
         .then((r) => {
-          setRoute(r)
+          setRoutes(r)
           setRouteState('idle')
-          save('route', { key: routeKey, route: slim(r) } satisfies SavedRoute)
         })
         .catch((e) => {
           if (abort.signal.aborted) return
           const code = e instanceof RouteError ? e.code : 'network'
           const saved = load<SavedRoute | null>('route', null)
-          if (code === 'network' && saved?.key === routeKey) {
-            setRoute(saved.route)
+          if (code === 'network' && saved?.key === routeKey && saved.routes) {
+            setRoutes(saved.routes)
+            setVariant(saved.variant)
             setRouteState('saved')
           } else {
-            setRoute(null)
+            setRoutes([])
             setRouteState(code)
           }
         })
@@ -188,6 +195,11 @@ export function App() {
       abort.abort()
     }
   }, [routeKey, attempt, settings.roundTrip, settings.directReturn])
+
+  // Останній маршрут для роботи без інтернету.
+  useEffect(() => {
+    if (routes.length && routeState === 'idle' && routeKey) save('route', { key: routeKey, routes: routes.map(slim), variant } satisfies SavedRoute)
+  }, [routes, variant, routeState, routeKey])
 
   // Область першої точки, якщо її не дав пошук.
   useEffect(() => {
@@ -332,7 +344,7 @@ export function App() {
   const links = route ? exportLinks(tripPoints(places, settings.roundTrip, settings.directReturn), isCoarse() ? 3 : 9) : []
 
   const share = async () => {
-    const hash = encodeShare({ places, car, price, settings: { ...settings } })
+    const hash = encodeShare({ places, car, price, variant: routes[variant] ? variant : 0, settings: { ...settings } })
     const url = `${location.origin}${location.pathname}#${hash}`
     const text = t.shareText(routeTitle, cost ? money(cost.total, lang) : km(distance, lang))
     try {
@@ -389,17 +401,17 @@ export function App() {
             <Icon name={dark ? 'sun' : 'moon'} />
           </button>
           <div className="langs" role="group" aria-label={t.language}>
-            <button type="button" lang="uk" aria-pressed={lang === 'uk'} aria-label="Українська" onClick={() => setLang('uk')}>УКР</button>
-            <button type="button" lang="en" aria-pressed={lang === 'en'} aria-label="English" onClick={() => setLang('en')}>ENG</button>
+            <button type="button" lang="uk" aria-pressed={lang === 'uk'} aria-label="УКР, українська" onClick={() => setLang('uk')}>УКР</button>
+            <button type="button" lang="en" aria-pressed={lang === 'en'} aria-label="ENG, English" onClick={() => setLang('en')}>ENG</button>
           </div>
         </div>
       </header>
 
       {guest && (
-        <p className="shared">
+        <aside className="shared">
           {t.sharedBanner}{' '}
           <button type="button" className="link" onClick={() => { history.replaceState(null, '', location.pathname); location.reload() }}>{t.sharedExit}</button>
-        </p>
+        </aside>
       )}
 
       <main>
@@ -474,6 +486,19 @@ export function App() {
                   <div><dt>{t.time}</dt><dd>{duration(minutes, lang)}</dd></div>
                   <div><dt>{t.arrival}</dt><dd>{clock(arrival, lang)}</dd></div>
                 </dl>
+                {routes.length > 1 && (
+                  <fieldset className="variants">
+                    <legend>{t.variants}</legend>
+                    {routes.map((r, i) => (
+                      <label key={i}>
+                        <input type="radio" name="variant" checked={r === route} onChange={() => setVariant(i)} />
+                        <span>
+                          <b>{km(r.legs.reduce((s, l) => s + l.distanceKm, 0), lang)}</b> {duration(r.legs.reduce((s, l) => s + l.durationMin, 0), lang)}
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
                 <div className="signs">
                   <RoadSign t={t} lang={lang} title={settings.roundTrip ? t.there : undefined} names={names} legs={route.legs.slice(0, route.outboundLegs)} testId="sign-there" />
                   {route.legs.length > route.outboundLegs && <RoadSign t={t} lang={lang} title={t.back} names={backNames} legs={route.legs.slice(route.outboundLegs)} testId="sign-back" />}
