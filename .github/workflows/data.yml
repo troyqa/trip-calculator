@@ -1,0 +1,67 @@
+# Щодня оновлює ціни на пальне, раз на місяць населені пункти й заправки з OpenStreetMap.
+name: Update data
+
+on:
+  schedule:
+    - cron: '20 11 * * *'
+  workflow_dispatch:
+    inputs:
+      osm:
+        description: Also refresh OpenStreetMap places and stations
+        type: boolean
+        default: false
+  push:
+    paths:
+      - packages/trip-calculator/scripts/**
+      - .github/workflows/data.yml
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: data-${{ github.ref }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/trip-calculator
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Fuel prices
+        id: prices
+        continue-on-error: true
+        run: node scripts/update-prices.mjs
+      - name: Is an OpenStreetMap refresh due
+        id: due
+        run: |
+          if [ "${{ inputs.osm }}" = "true" ] || [ "$(date -u +%d)" = "01" ] || [ ! -f public/data/stations.json ] || [ ! -f public/data/places.json ]; then echo "osm=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Places and stations
+        id: osm
+        if: steps.due.outputs.osm == 'true'
+        continue-on-error: true
+        run: node scripts/update-osm.mjs
+      - name: Commit changed data
+        id: commit
+        run: |
+          git add public/data
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update data files'
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Publish the site with new data
+        if: steps.commit.outputs.changed == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
+      - name: Report failures
+        if: steps.prices.outcome == 'failure' || steps.osm.outcome == 'failure'
+        run: exit 1
