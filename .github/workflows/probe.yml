@@ -1,0 +1,14 @@
+name: Probe services
+on: push
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          t(){ echo "== $1"; shift; curl -sS -m 20 -H 'Origin: https://troyqa.github.io' -D h -o o -w '%{http_code} %{time_total}\n' "$@"; grep -iE '^(access-control-allow-origin|location)' h; head -c 900 o; echo; }
+          t photon -G 'https://photon.komoot.io/api/' --data-urlencode 'q=Соборності 1 Полтава' -d 'limit=2&lat=49&lon=31.5&bbox=20,44,41,53'
+          t photon2 -G 'https://photon.komoot.io/api/' --data-urlencode 'q=Хрещатик 22' -d 'limit=2&lat=49&lon=31.5&zoom=6&bbox=20,44,41,53'
+          t reverse 'https://photon.komoot.io/reverse?lat=49.0659&lon=33.4204&limit=1'
+          t short 'https://maps.app.goo.gl/AbCdEf123'
+          t osrm 'https://routing.openstreetmap.de/routed-car/route/v1/driving/33.42,49.07;34.55,49.59?overview=false'
+          t osrmdemo 'https://router.project-osrm.org/route/v1/driving/33.42,49.07;34.55,49.59?overview=false'
