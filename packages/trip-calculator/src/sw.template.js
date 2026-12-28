@@ -19,11 +19,12 @@ self.addEventListener('activate', (event) => {
 async function networkFirst(request, cacheName, key) {
   const cache = await caches.open(cacheName)
   try {
-    const response = await fetch(request)
+    // GitHub Pages дозволяє браузеру 10 хвилин не перевіряти файл, а нам потрібна свіжа версія.
+    const response = await fetch(request.url, { cache: 'no-cache' })
     if (response.ok) await cache.put(key ?? request, response.clone())
     return response
   } catch (error) {
-    const hit = await cache.match(key ?? request)
+    const hit = await cache.match(key ?? request, { ignoreVary: true })
     if (hit) return hit
     throw error
   }
@@ -38,6 +39,6 @@ self.addEventListener('fetch', (event) => {
   } else if (url.pathname.includes('/data/')) {
     event.respondWith(networkFirst(request, DATA_CACHE))
   } else {
-    event.respondWith(caches.match(request).then((hit) => hit ?? fetch(request)))
+    event.respondWith(caches.match(request, { ignoreVary: true }).then((hit) => hit ?? fetch(request)))
   }
 })

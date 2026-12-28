@@ -161,7 +161,11 @@ export function App() {
   placesRef.current = places
   const lastKey = useRef(routeKey)
   useEffect(() => {
-    if (lastKey.current !== routeKey) setVariant(0)
+    // Старі цифри поруч із новими назвами вводили б в оману, тож прибираємо їх одразу.
+    if (lastKey.current !== routeKey) {
+      setVariant(0)
+      setRoutes([])
+    }
     lastKey.current = routeKey
     if (!routeKey) {
       setRoutes([])
