@@ -32,7 +32,7 @@ export function ExtrasPanel({ t, lang, car, onCar, settings: s, onSettings, open
         {s.people > 1 && <Switch label={t.driverPays} checked={s.driverPays} onChange={(driverPays) => onSettings({ driverPays })} />}
       </Fold>
 
-      <Fold {...fold('tank')} id="tank" title={t.tankTitle} summary={car.tank !== null && car.level !== null ? `${num(car.level, lang, 1)} / ${num(car.tank, lang, 1)} ${t.l}` : '—'}>
+      <Fold {...fold('tank')} id="tank" title={t.tankTitle} summary={car.tank === null ? '—' : `${car.level === null ? '' : `${num(car.level, lang, 1)} / `}${num(car.tank, lang, 1)} ${t.l}`}>
         <div className="two">
           <NumField id="tank-size" label={t.tank} unit={t.l} value={car.tank} max={1000} onChange={(tank) => onCar({ tank: tank || null })} />
           <NumField label={t.level} unit={t.l} value={car.level} max={1000} error={car.tank !== null && car.level !== null && car.level > car.tank ? t.levelTooBig : undefined} onChange={(level) => onCar({ level })} />
