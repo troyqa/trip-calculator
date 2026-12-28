@@ -19,6 +19,9 @@ export interface Stop {
   place: Place | null
 }
 
+/** [об'єм двигуна, пальне (p бензин, h гібрид, d дизель), к. с. від, к. с. до, реальна витрата л/100 км (оцінка), бак у літрах, паспортна витрата] */
+export type Engine = [number, 'p' | 'h' | 'd', number, number, number, number, number]
+
 export interface Car {
   id: string
   name: string
@@ -26,7 +29,9 @@ export interface Car {
   fuel: Fuel
   tank: number | null
   level: number | null
-  /** Витрата, підставлена з бази авто. */
+  /** Що вибрано з бази авто. */
+  base?: { generation: string; from: number; to: number | null; engine: Engine }
+  /** Лише в авто, збережених до 28.12.2026: тоді база підставляла паспортну витрату. */
   passport?: number
 }
 

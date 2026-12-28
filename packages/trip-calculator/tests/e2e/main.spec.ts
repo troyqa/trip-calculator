@@ -140,7 +140,7 @@ test('англійська мова повна й запам’ятовуєть�
   expect(text.match(/[а-яіїєґ]+/gi) ?? []).toEqual([])
 })
 
-test('авто з бази підставляє витрату, бак і пальне', async ({ page }) => {
+test('авто з бази підставляє реальну витрату, бак і пальне', async ({ page }) => {
   await mockNetwork(page)
   await mockPrices(page)
   await page.goto('/#p=49.06590,33.42040,Кременчук&p=49.58970,34.55070,Полтава&c=10&f=a95')
@@ -148,23 +148,65 @@ test('авто з бази підставляє витрату, бак і пал
   await page.getByRole('button', { name: 'Вибрати авто з бази' }).click()
   await page.getByLabel('Марка').selectOption('Volkswagen')
   await page.getByLabel('Модель').selectOption('Passat')
-  await page.getByLabel('Роки випуску').selectOption({ label: '2005–2010, B6' })
+  await page.getByLabel('Покоління й роки').selectOption({ label: 'B6, 2005–2010' })
   await expect(page.getByRole('button', { name: 'Підставити' })).toBeDisabled()
-  await page.getByLabel('Двигун').selectOption({ label: '2,0 дизель, 110–170 к. с.' })
-  await expect(page.getByText('Витрата 5,8 л / 100 км, бак 70 л')).toBeVisible()
+  await page.getByLabel('Двигун').selectOption({ label: '2,0 дизель, 140–170\u00a0к.\u00a0с.' })
+  await expect(page.getByText('Реальна витрата приблизно 6,9 л / 100 км, бак 70 л')).toBeVisible()
   await page.getByRole('button', { name: 'Підставити' }).click()
 
-  // 100 км × 5,8 л / 100 × 80 ₴ дизеля = 464 ₴
-  await expect.poll(() => total(page)).toBe(464)
+  // 100 км × 6,9 л / 100 × 80 ₴ дизеля = 552 ₴
+  await expect.poll(() => total(page)).toBe(552)
   await expect(page.getByText('Volkswagen Passat')).toBeVisible()
+  await expect(page.getByText('B6, 2005–2010. 2,0 дизель, 140–170\u00a0к.\u00a0с.')).toBeVisible()
+  await expect(page.getByText('За паспортом 6,2\u00a0л')).toBeVisible()
   await expect(page.locator('#tank .fold-sum')).toHaveText('70 л')
-  await page.getByText('Бак і дозаправка').click()
-  await expect(page.getByLabel('Об’єм бака')).toHaveValue('70')
 
-  // 5,8 + 15% = 6,7 л
-  await page.getByRole('button', { name: 'Додати 15%' }).click()
-  await expect(page.getByLabel('Витрата')).toHaveValue('6,7')
-  await expect.poll(() => total(page)).toBe(536)
+  // Після «Змінити» марка й модель уже стоять, своє число прибирає примітку.
+  await page.getByRole('button', { name: /^Змінити/ }).click()
+  await expect(page.getByLabel('Покоління й роки').locator('option:checked')).toHaveText('B6, 2005–2010')
+  await page.getByRole('button', { name: 'Скасувати' }).click()
+  await page.getByLabel('Витрата').fill('7,5')
+  await expect(page.getByText('За паспортом')).toHaveCount(0)
+})
+
+test('кожен бензиновий двигун Octavia A5 показує свої числа', async ({ page }) => {
+  await mockNetwork(page)
+  await mockPrices(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Вибрати авто з бази' }).click()
+  await page.getByLabel('Марка').selectOption('Škoda')
+  await page.getByLabel('Модель').selectOption('Octavia')
+  let seen = 0
+  for (const years of ['A5, 2004–2008', 'A5 рестайлінг, 2008–2013']) {
+    await page.getByLabel('Покоління й роки').selectOption({ label: years })
+    const options = await page.getByLabel('Двигун').locator('optgroup[label="Бензин"] option').allTextContents()
+    for (const label of options) {
+      expect(label).toContain('бензин')
+      await page.getByLabel('Двигун').selectOption({ label })
+      const text = await page.locator('.picker-sum').textContent()
+      expect(digits(text!.split('л /')[0]), `${years} ${label}`).toBeGreaterThan(6)
+      seen++
+    }
+  }
+  expect(seen).toBeGreaterThan(6)
+})
+
+test('збережене авто зі старою паспортною витратою просить оновити число', async ({ page }) => {
+  await mockNetwork(page)
+  await mockPrices(page)
+  await page.addInitScript(() => {
+    if (localStorage.getItem('tc:cars')) return
+    localStorage.setItem('tc:cars', JSON.stringify([{ id: 'x', name: 'Škoda Octavia', consumption: 4.2, passport: 4.2, fuel: 'dp', tank: 55, level: null }]))
+  })
+  await page.goto('/')
+  await expect(page.getByLabel('Витрата')).toHaveValue('4,2')
+  await page.getByRole('button', { name: 'Оновити число' }).click()
+  await expect(page.getByLabel('Модель')).toHaveValue('Octavia')
+  await page.getByLabel('Покоління й роки').selectOption({ label: 'A5 рестайлінг, 2008–2013' })
+  await page.getByLabel('Двигун').selectOption({ label: '1,6 бензин, 100\u00a0к.\u00a0с.' })
+  await page.getByRole('button', { name: 'Підставити' }).click()
+  await expect(page.getByLabel('Витрата')).toHaveValue('8')
+  await expect(page.getByRole('button', { name: 'Оновити число' })).toHaveCount(0)
 })
 
 test('можна вибрати інший варіант маршруту', async ({ page }) => {

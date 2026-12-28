@@ -9,7 +9,7 @@
 Показує, скільки коштує поїздка автомобілем Україною: загалом і з кожної людини. Працює на телефоні й комп'ютері, українською та англійською, без реєстрації.
 
 - **Маршрут:** пошук міст, сіл та адрес, точки з карти, зупинки, дорога назад.
-- **Авто:** вибір марки, моделі й двигуна підставляє витрату, бак і пальне. Числа паспортні, їх можна змінити.
+- **Авто:** вибір марки, моделі й двигуна підставляє витрату, бак і пальне. Витрата тут оцінка реальної, паспортна показана поруч, усе можна змінити.
 - **Пальне:** середні ціни за областями оновлюються щодня, свою ціну можна вписати вручну.
 - **Гроші:** пальне, амортизація, стоянка, їжа, поділ між пасажирами.
 - **Дозаправка:** чи вистачить бака, скільки долити й до якого кілометра, заправки вздовж дороги.
@@ -42,7 +42,7 @@ npm run dev
 Shows what a car trip in Ukraine costs, in total and per person. It works on phones and computers, in Ukrainian and English, with no sign-up.
 
 - **Route:** search for cities, villages and addresses, pick points on the map, add stops, include the way back.
-- **Car:** pick a make, model and engine to fill in consumption, tank size and fuel. The figures are official ones and can be edited.
+- **Car:** pick a make, model and engine to fill in consumption, tank size and fuel. Consumption is an estimate of real use, with the official figure beside it, and everything can be edited.
 - **Fuel:** average prices by region are refreshed daily, and you can enter your own.
 - **Money:** fuel, wear and tear, parking, food, split between passengers.
 - **Refuelling:** whether the tank is enough, how much to add and by which kilometre, stations along the road.

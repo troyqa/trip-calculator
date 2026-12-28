@@ -1,10 +1,8 @@
 import type { Dict } from '../i18n'
 import { num } from './format'
 import { translit } from './translit'
-import type { Car, Fuel, Lang } from './types'
+import type { Car, Engine, Fuel, Lang } from './types'
 
-/** [об'єм двигуна, пальне (p бензин, h гібрид, d дизель), к. с. від, к. с. до, л/100 км, бак у літрах] */
-export type Engine = [number, 'p' | 'h' | 'd', number, number, number, number]
 /** [марка, модель, покоління, рік від, рік до (null: досі або невідомо), двигуни] */
 export type Generation = [string, string, string, number, number | null, Engine[]]
 
@@ -28,21 +26,25 @@ const local = (text: string, lang: Lang) => (lang === 'en' ? translit(text) : te
 export const carTitle = ([brand, model]: Generation, lang: Lang) => local(`${brand} ${model}`, lang)
 export const modelLabel = (text: string, lang: Lang) => local(text, lang)
 
-export function generationLabel([, , name, from, to]: Generation, t: Dict): string {
+/** «A5+» у даних означає рестайлінг покоління A5. */
+export function generationLabel(name: string, from: number, to: number | null, t: Dict): string {
   const years = to ? `${from}–${to}` : t.since(from)
-  return name ? `${years}, ${name}` : years
+  if (!name) return years
+  return `${name.replace('+', '')}${name.includes('+') ? ` ${t.facelift}` : ''}, ${years}`
 }
 
 export const engineLabel = ([litres, kind, from, to]: Engine, t: Dict, lang: Lang) =>
-  `${num(litres, lang, 1, true)} ${t.engineKinds[kind]}, ${from === to ? from : `${from}–${to}`} ${t.hp}`
+  `${num(litres, lang, 1, true)} ${t.engineKinds[kind]}, ${from === to ? from : `${from}–${to}`}\u00a0${t.hp}`
 
 /** Що змінити в авто після вибору з бази. */
-export function applyEngine(car: Car, name: string, [, kind, , , consumption, tank]: Engine): Partial<Car> {
+export function applyEngine(car: Car, name: string, [, , generation, from, to]: Generation, engine: Engine): Partial<Car> {
+  const [, kind, , , consumption, tank] = engine
   const petrol: Fuel = car.fuel === 'a95p' || car.fuel === 'a92' ? car.fuel : 'a95'
   return {
     name,
     consumption,
-    passport: consumption,
+    base: { generation, from, to, engine },
+    passport: undefined,
     tank,
     fuel: kind === 'd' ? 'dp' : petrol,
     // Залишок від іншого авто може не вміститися в новий бак.
@@ -50,5 +52,6 @@ export function applyEngine(car: Car, name: string, [, kind, , , consumption, ta
   }
 }
 
-/** Паспортна витрата з надбавкою 15%. */
-export const realistic = (consumption: number) => Math.round(consumption * 11.5) / 10
+/** Авто зі старої версії, де досі стоїть число з бази (паспортне або з +15%), а не вписане людиною. */
+export const isOutdated = (car: Car) =>
+  !car.base && !!car.passport && (car.consumption === car.passport || car.consumption === Math.round(car.passport * 11.5) / 10)
