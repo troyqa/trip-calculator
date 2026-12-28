@@ -401,17 +401,17 @@ export function App() {
             <Icon name={dark ? 'sun' : 'moon'} />
           </button>
           <div className="langs" role="group" aria-label={t.language}>
-            <button type="button" lang="uk" aria-pressed={lang === 'uk'} aria-label="Українська" onClick={() => setLang('uk')}>УКР</button>
-            <button type="button" lang="en" aria-pressed={lang === 'en'} aria-label="English" onClick={() => setLang('en')}>ENG</button>
+            <button type="button" lang="uk" aria-pressed={lang === 'uk'} aria-label="УКР, українська" onClick={() => setLang('uk')}>УКР</button>
+            <button type="button" lang="en" aria-pressed={lang === 'en'} aria-label="ENG, English" onClick={() => setLang('en')}>ENG</button>
           </div>
         </div>
       </header>
 
       {guest && (
-        <p className="shared">
+        <aside className="shared">
           {t.sharedBanner}{' '}
           <button type="button" className="link" onClick={() => { history.replaceState(null, '', location.pathname); location.reload() }}>{t.sharedExit}</button>
-        </p>
+        </aside>
       )}
 
       <main>
