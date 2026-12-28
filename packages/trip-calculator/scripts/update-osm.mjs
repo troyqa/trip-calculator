@@ -1,7 +1,8 @@
 // Оновлює списки населених пунктів і заправок України з OpenStreetMap через Overpass API.
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const DATA = new URL('../public/data/', import.meta.url)
+await mkdir(DATA, { recursive: true })
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter']
 const REGIONS = ['UA-05', 'UA-07', 'UA-09', 'UA-12', 'UA-14', 'UA-18', 'UA-21', 'UA-23', 'UA-26', 'UA-30', 'UA-32', 'UA-35', 'UA-40', 'UA-43', 'UA-46', 'UA-48', 'UA-51', 'UA-53', 'UA-56', 'UA-59', 'UA-61', 'UA-63', 'UA-65', 'UA-68', 'UA-71', 'UA-74', 'UA-77']
 const KINDS = { city: 0, town: 1, village: 2 }
@@ -52,7 +53,7 @@ for (const [r, code] of REGIONS.entries()) {
     if (old && row[3] < 2) row.push(old)
     places.push(row)
   }
-  await sleep(2000)
+  await sleep(8000)
 }
 places.sort((a, b) => a[3] - b[3] || b[5] - a[5] || a[0].localeCompare(b[0], 'uk'))
 await save('places.json', { updated, regions: REGIONS, items: places }, places.length, 10_000)

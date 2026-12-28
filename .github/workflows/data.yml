@@ -1,4 +1,4 @@
-# Щодня оновлює ціни на пальне, раз на тиждень населені пункти й заправки з OpenStreetMap.
+# Щодня оновлює ціни на пальне, раз на місяць населені пункти й заправки з OpenStreetMap.
 name: Update data
 
 on:
@@ -29,8 +29,8 @@ jobs:
       run:
         working-directory: packages/trip-calculator
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - name: Fuel prices
@@ -40,7 +40,7 @@ jobs:
       - name: Is an OpenStreetMap refresh due
         id: due
         run: |
-          if [ "${{ inputs.osm }}" = "true" ] || [ "$(date -u +%u)" = "7" ] || [ ! -f public/data/stations.json ] || [ ! -f public/data/places.json ]; then echo "osm=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "${{ inputs.osm }}" = "true" ] || [ "$(date -u +%d)" = "01" ] || [ ! -f public/data/stations.json ] || [ ! -f public/data/places.json ]; then echo "osm=true" >> "$GITHUB_OUTPUT"; fi
       - name: Places and stations
         id: osm
         if: steps.due.outputs.osm == 'true'

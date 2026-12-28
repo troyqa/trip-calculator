@@ -1,8 +1,9 @@
 // Оновлює public/data/prices.json. Якщо сторінка недоступна або змінилася, старий файл лишається як є.
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { parseDate, parseNetworks, parseRegions } from './minfin.mjs'
 
 const FILE = new URL('../public/data/prices.json', import.meta.url)
+await mkdir(new URL('.', FILE), { recursive: true })
 const BASE = 'https://index.minfin.com.ua/ua/markets/fuel/'
 
 async function page(url) {
