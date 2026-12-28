@@ -134,6 +134,18 @@ test('англійська мова повна й запам’ятовуєть�
   expect(text.match(/[а-яіїєґ]+/gi) ?? []).toEqual([])
 })
 
+test('можна вибрати інший варіант маршруту', async ({ page }) => {
+  await mockNetwork(page, { variants: true })
+  await mockPrices(page)
+  await page.goto('/#p=49.06590,33.42040,Кременчук&p=49.58970,34.55070,Полтава&c=10&f=a95&uah=100')
+  await expect.poll(() => total(page)).toBe(1000)
+  await page.getByText('90 км').click()
+  await expect.poll(() => total(page)).toBe(900)
+  // Туди й назад обраний варіант скидається, бо маршрут уже інший.
+  await page.getByText('Туди й назад').click()
+  await expect.poll(() => total(page)).toBe(2000)
+})
+
 test('помилки маршруту пояснюються', async ({ page }) => {
   await mockNetwork(page, { routing: 'no-route' })
   await mockPrices(page)

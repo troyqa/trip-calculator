@@ -1,5 +1,5 @@
 import { decodePolyline } from './geo'
-import type { LatLng, Route } from './types'
+import type { LatLng, Leg, Route } from './types'
 
 /** Обидва сервери відкриті й просять не більше одного запиту на секунду. */
 const SERVERS = [
@@ -20,7 +20,14 @@ interface OsrmResponse {
   waypoints?: { distance: number }[]
 }
 
-const cache = new Map<string, Route>()
+interface Found {
+  legs: Leg[]
+  path: [number, number][]
+  snapMeters: number
+  service: string
+}
+
+const cache = new Map<string, Found[]>()
 let lastRequest = 0
 
 async function gap(signal: AbortSignal) {
@@ -43,37 +50,57 @@ export function tripPoints(points: LatLng[], roundTrip: boolean, directReturn: b
   return directReturn ? [...points, points[0]] : [...points, ...points.slice(0, -1).reverse()]
 }
 
-export async function fetchRoute(points: LatLng[], roundTrip: boolean, directReturn: boolean, signal: AbortSignal): Promise<Route> {
-  const all = tripPoints(points, roundTrip, directReturn)
-  const coords = all.map((p) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';')
+/** Один запит до сервісу. Варіанти він дає лише для двох точок без зупинок. */
+async function request(points: LatLng[], signal: AbortSignal): Promise<Found[]> {
+  const coords = points.map((p) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';')
   const hit = cache.get(coords)
-  if (hit) return { ...hit, outboundLegs: points.length - 1 }
+  if (hit) return hit
 
   let noRoute = false
   for (const server of SERVERS) {
     try {
       await gap(signal)
       const timeout = AbortSignal.timeout(15_000)
-      const res = await fetch(`${server.url}${coords}?overview=full&geometries=polyline6&steps=false`, { signal: AbortSignal.any([signal, timeout]) })
+      const variants = points.length === 2 ? '&alternatives=3' : ''
+      const res = await fetch(`${server.url}${coords}?overview=full&geometries=polyline6&steps=false${variants}`, { signal: AbortSignal.any([signal, timeout]) })
       const json = (await res.json()) as OsrmResponse
       if (json.code === 'NoRoute' || json.code === 'NoSegment') {
         noRoute = true
         break
       }
-      const route = json.routes?.[0]
-      if (json.code !== 'Ok' || !route) throw new Error(json.code)
-      const result: Route = {
+      if (json.code !== 'Ok' || !json.routes?.length) throw new Error(json.code)
+      const snapMeters = Math.max(0, ...(json.waypoints ?? []).map((w) => w.distance))
+      const found = json.routes.map((route) => ({
         legs: route.legs.map((l) => ({ distanceKm: l.distance / 1000, durationMin: l.duration / 60 })),
-        outboundLegs: points.length - 1,
         path: decodePolyline(route.geometry),
-        snapMeters: Math.max(0, ...(json.waypoints ?? []).map((w) => w.distance)),
+        snapMeters,
         service: server.name,
-      }
-      cache.set(coords, result)
-      return result
+      }))
+      cache.set(coords, found)
+      return found
     } catch (e) {
       if (signal.aborted) throw e
     }
   }
   throw new RouteError(noRoute ? 'no-route' : 'network')
+}
+
+const length = (f: { legs: Leg[] }) => f.legs.reduce((s, l) => s + l.distanceKm, 0)
+
+/** До кожного шляху туди добирає найближчий за довжиною шлях назад. */
+export function pairVariants(there: Found[], back: Found[]): Route[] {
+  return there.map((t) => {
+    const b = back.reduce((x, y) => (Math.abs(length(y) - length(t)) < Math.abs(length(x) - length(t)) ? y : x))
+    return { ...t, legs: [...t.legs, ...b.legs], path: [...t.path, ...b.path.slice(1)], outboundLegs: t.legs.length, snapMeters: Math.max(t.snapMeters, b.snapMeters) }
+  })
+}
+
+/** Варіанти маршруту: перший радить сервіс, решта можуть бути коротшими або зручнішими. */
+export async function fetchRoutes(points: LatLng[], roundTrip: boolean, directReturn: boolean, signal: AbortSignal): Promise<Route[]> {
+  if (roundTrip && points.length === 2) {
+    const there = await request(points, signal)
+    return pairVariants(there, await request([points[1], points[0]], signal))
+  }
+  const found = await request(tripPoints(points, roundTrip, directReturn), signal)
+  return found.map((f) => ({ ...f, outboundLegs: points.length - 1 }))
 }
