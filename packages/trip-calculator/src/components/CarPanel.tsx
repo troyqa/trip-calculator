@@ -77,7 +77,7 @@ export function CarPanel(p: Props) {
             <label key={f} className={f === car.fuel ? 'on' : undefined}>
               <input type="radio" name="fuel" value={f} checked={f === car.fuel} onChange={() => p.onCar({ fuel: f })} />
               <span className="fuel-name">{t.fuels[f]}</span>
-              <span className="fuel-price">{value ? num(value, lang, 2, true) : t.noPrice}</span>
+              <span className="fuel-price">{value ? num(value, lang, 2, true) : prices || p.pricesFailed ? t.noPrice : '…'}</span>
             </label>
           )
         })}
