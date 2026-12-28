@@ -94,7 +94,7 @@ export function Refuel({ t, lang, car, price, refuel, advice, onFill, onStation 
     return (
       <section aria-labelledby="h-refuel" className="refuel">
         <h3 id="h-refuel">{t.refuelTitle}</h3>
-        <p>{t.refuelAsk} <button type="button" className="link" onClick={onFill}>{t.refuelFill}</button></p>
+        <p>{car.tank ? t.refuelAskLevel : t.refuelAsk} <button type="button" className="link" onClick={onFill}>{t.refuelFill}</button></p>
       </section>
     )
   const [first, ...rest] = refuel.stopsKm

@@ -121,6 +121,12 @@ test('англійська мова повна й запам’ятовуєть�
   await page.getByText('Round trip').click()
   await page.getByText('Tank and refuelling').click()
   await page.getByLabel('Tank size').fill('50')
+  await page.getByRole('button', { name: 'Choose a car from the list' }).click()
+  await page.getByLabel('Make').selectOption({ label: 'ZAZ' })
+  await page.getByLabel('Model').selectOption({ label: 'Slavuta' })
+  await expect(page.getByText('tank 39 L')).toBeVisible()
+  await page.getByRole('button', { name: 'Use these figures' }).click()
+  await expect(page.getByLabel('Tank size')).toHaveValue('39')
   await page.getByRole('textbox', { name: 'In the tank now' }).fill('10')
   await expect(page.getByTestId('refuel')).toContainText('need to refuel')
   await page.reload()
@@ -132,6 +138,32 @@ test('англійська мова повна й запам’ятовуєть�
     return document.body.innerText
   })
   expect(text.match(/[а-яіїєґ]+/gi) ?? []).toEqual([])
+})
+
+test('авто з бази підставляє витрату, бак і пальне', async ({ page }) => {
+  await mockNetwork(page)
+  await mockPrices(page)
+  await page.goto('/#p=49.06590,33.42040,Кременчук&p=49.58970,34.55070,Полтава&c=10&f=a95')
+  await expect.poll(() => total(page)).toBe(750)
+  await page.getByRole('button', { name: 'Вибрати авто з бази' }).click()
+  await page.getByLabel('Марка').selectOption('Volkswagen')
+  await page.getByLabel('Модель').selectOption('Passat')
+  await page.getByLabel('Роки випуску').selectOption({ label: '2005–2010, B6' })
+  await expect(page.getByRole('button', { name: 'Підставити' })).toBeDisabled()
+  await page.getByLabel('Двигун').selectOption({ label: '2,0 дизель, 110–170 к. с.' })
+  await expect(page.getByText('Витрата 5,8 л / 100 км, бак 70 л')).toBeVisible()
+  await page.getByRole('button', { name: 'Підставити' }).click()
+
+  // 100 км × 5,8 л / 100 × 80 ₴ дизеля = 464 ₴
+  await expect.poll(() => total(page)).toBe(464)
+  await expect(page.getByText('Volkswagen Passat')).toBeVisible()
+  await page.getByText('Бак і дозаправка').click()
+  await expect(page.getByLabel('Об’єм бака')).toHaveValue('70')
+
+  // 5,8 + 15% = 6,7 л
+  await page.getByRole('button', { name: 'Додати 15%' }).click()
+  await expect(page.getByLabel('Витрата')).toHaveValue('6,7')
+  await expect.poll(() => total(page)).toBe(536)
 })
 
 test('можна вибрати інший варіант маршруту', async ({ page }) => {
